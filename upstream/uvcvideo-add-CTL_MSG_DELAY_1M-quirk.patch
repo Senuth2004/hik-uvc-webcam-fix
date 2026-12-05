@@ -1,0 +1,55 @@
+diff -ruN a/drivers/media/usb/uvc/uvc_driver.c b/drivers/media/usb/uvc/uvc_driver.c
+--- a/drivers/media/usb/uvc/uvc_driver.c	2026-11-23 13:14:24.000000000 +0530
++++ b/drivers/media/usb/uvc/uvc_driver.c	2026-12-05 12:55:49.776221853 +0530
+@@ -3182,6 +3182,15 @@
+ 	  .bInterfaceSubClass	= 1,
+ 	  .bInterfaceProtocol	= 0,
+ 	  .driver_info		= UVC_INFO_QUIRK(UVC_QUIRK_FORCE_BPP) },
++	/* HIK 1080P Camera */
++	{ .match_flags		= USB_DEVICE_ID_MATCH_DEVICE
++				| USB_DEVICE_ID_MATCH_INT_INFO,
++	  .idVendor		= 0x2bdf,
++	  .idProduct		= 0x0280,
++	  .bInterfaceClass	= USB_CLASS_VIDEO,
++	  .bInterfaceSubClass	= 1,
++	  .bInterfaceProtocol	= 0,
++	  .driver_info		= UVC_INFO_QUIRK(UVC_QUIRK_CTL_MSG_DELAY_1M) },
+ 	/* Insta360 Link */
+ 	{ .match_flags		= USB_DEVICE_ID_MATCH_DEVICE
+ 				| USB_DEVICE_ID_MATCH_INT_INFO,
+diff -ruN a/drivers/media/usb/uvc/uvc_video.c b/drivers/media/usb/uvc/uvc_video.c
+--- a/drivers/media/usb/uvc/uvc_video.c	2026-11-23 13:14:24.000000000 +0530
++++ b/drivers/media/usb/uvc/uvc_video.c	2026-12-05 12:55:49.775043786 +0530
+@@ -35,13 +35,20 @@
+ {
+ 	u8 type = USB_TYPE_CLASS | USB_RECIP_INTERFACE;
+ 	unsigned int pipe;
++	int ret;
+ 
+ 	pipe = (query & 0x80) ? usb_rcvctrlpipe(dev->udev, 0)
+ 			      : usb_sndctrlpipe(dev->udev, 0);
+ 	type |= (query & 0x80) ? USB_DIR_IN : USB_DIR_OUT;
+ 
+-	return usb_control_msg(dev->udev, pipe, query, type, cs << 8,
++	ret = usb_control_msg(dev->udev, pipe, query, type, cs << 8,
+ 			unit << 8 | intfnum, data, size, timeout);
++
++	/* Some devices time out on back-to-back control requests over xHCI. */
++	if (dev->quirks & UVC_QUIRK_CTL_MSG_DELAY_1M)
++		usleep_range(1000, 2000);
++
++	return ret;
+ }
+ 
+ static const char *uvc_query_name(u8 query)
+diff -ruN a/drivers/media/usb/uvc/uvcvideo.h b/drivers/media/usb/uvc/uvcvideo.h
+--- a/drivers/media/usb/uvc/uvcvideo.h	2026-11-23 13:14:24.000000000 +0530
++++ b/drivers/media/usb/uvc/uvcvideo.h	2026-12-05 12:55:49.774487594 +0530
+@@ -81,6 +81,7 @@
+ #define UVC_QUIRK_INVALID_DEVICE_SOF	0x00010000
+ #define UVC_QUIRK_MJPEG_NO_EOF		0x00020000
+ #define UVC_QUIRK_MSXU_META		0x00040000
++#define UVC_QUIRK_CTL_MSG_DELAY_1M	0x00080000
+ 
+ /* Format flags */
+ #define UVC_FMT_FLAG_COMPRESSED		0x00000001

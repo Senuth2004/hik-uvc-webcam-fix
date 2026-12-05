@@ -1,0 +1,7 @@
+uvc/
+*.ko
+*.o
+*.mod*
+*.cmd
+Module.symvers
+modules.order
