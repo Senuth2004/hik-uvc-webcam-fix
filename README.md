@@ -3,6 +3,14 @@
 Makes the **HIK 1080P USB CAMERA** (USB ID `2bdf:0280`) work on Linux machines with
 USB 3 (xHCI) ports, until the fix lands in your distribution's kernel.
 
+**Quick start**
+
+```bash
+git clone https://github.com/Senuth2004/hik-uvc-webcam-fix.git
+cd hik-uvc-webcam-fix && sudo ./install.sh
+# reboot, then plug in the camera
+```
+
 > **Credit:** the fix is the work of **Kuangyi Chiang**, who found the cause and posted
 > the kernel patches. This repository only packages that idea so it can be installed
 > today. All credit for the diagnosis and the fix goes to the original author.
@@ -84,6 +92,24 @@ journalctl -k -b | grep -i uvc      # no "Failed to ... probe control" errors
 Choose **MJPG** in your camera app. Over USB 2.0 this camera can only send uncompressed
 YUYV at 10 fps (720p) or 7 fps (1280×960); MJPG gives 30 fps up to 1080p.
 
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| `modinfo -n uvcvideo` still points to the stock `kernel/...` driver | Reboot. If it's still the stock path, run `sudo dkms status` and check that `hik-uvc/1.0` shows `installed` for your kernel. |
+| `Key was rejected by service` or `Required key not available` | Secure Boot is blocking the module. Enroll the DKMS key (see [Secure Boot](#secure-boot-common-on-kubuntuubuntu)); you can start enrollment again with `sudo update-secureboot-policy --enroll-key` (Ubuntu) and reboot. |
+| DKMS build fails after a kernel update | The build downloads source from kernel.org, so check your internet connection, then run `sudo dkms install hik-uvc/1.0 -k $(uname -r)`. |
+| Build says the kernel already contains the HIK fix | Your distribution has shipped the upstream fix. Run `sudo ./uninstall.sh`. |
+| `device descriptor read/64, error -110` when plugging in | This happens before the camera driver loads, so this fix can't help. Unplug and replug the camera, or try another port. |
+| Video works but is choppy | Pick MJPG in the app (see [Choppy video?](#choppy-video)). |
+
+When reporting an issue, include the output of:
+
+```bash
+uname -r; lsusb -d 2bdf:0280; lsusb -t; sudo dkms status
+journalctl -k -b | grep -iE 'uvc|2bdf|usb 1-'
+```
+
 ## Uninstall
 
 ```bash
@@ -113,6 +139,13 @@ adds later. The behaviour is the same.
 - Other distributions: the source download and patch step were checked against kernel
   6.8, 6.17 and 7.3 sources, but the full install hasn't been tested on them yet.
   Please open an issue with your distribution, kernel version and the result.
+
+## Contributing
+
+If you tried this on another distribution or USB controller, please open an issue saying
+whether it worked, with your distribution, `uname -r`, and your USB controller
+(`lspci -nn | grep -i usb`). Results from more USB controllers also help the upstream
+patch get merged.
 
 ## License
 
