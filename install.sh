@@ -28,6 +28,13 @@ for k in $(ls /lib/modules); do   # every installed kernel that has headers, inc
 	[ -d "/lib/modules/$k/build" ] && dkms install "$NAME/$VER" -k "$k"
 done
 
+# Fedora's dkms installs into extra/, which loses to a stock driver added later (e.g. a new
+# kernel-modules package); make the patched module always win.
+if ls /lib/modules/*/extra/uvcvideo.ko* >/dev/null 2>&1; then
+	echo 'override uvcvideo * extra' > /etc/depmod.d/hik-uvc.conf
+	for k in $(ls /lib/modules); do [ -d "/lib/modules/$k/kernel" ] && depmod -a "$k"; done
+fi
+
 # Audio: the same 1 ms delay already exists in snd-usb-audio, just switch it on
 if modinfo -p snd-usb-audio 2>/dev/null | grep -q 'quirk_flags.*quirkp'; then
 	OPT='options snd-usb-audio quirk_flags=2bdf:0280:ctl_msg_delay_1m'   # kernel >= 6.18
